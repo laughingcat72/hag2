@@ -1,0 +1,36 @@
+{
+  "included_images": 520,
+  "groups": 148,
+  "splits": {
+    "train": {
+      "images": 344,
+      "backgrounds": 98,
+      "boxes": 286,
+      "corrosion": 192,
+      "foreign_object": 52,
+      "surface_damage": 42
+    },
+    "val": {
+      "images": 80,
+      "backgrounds": 12,
+      "boxes": 75,
+      "corrosion": 54,
+      "foreign_object": 8,
+      "surface_damage": 13
+    },
+    "test": {
+      "images": 96,
+      "backgrounds": 19,
+      "boxes": 92,
+      "corrosion": 66,
+      "surface_damage": 12,
+      "foreign_object": 14
+    }
+  },
+  "max_cross_split_pearson": 0.840458,
+  "nearest_pair": [
+    "cv0198",
+    "cv0236"
+  ],
+  "cross_split_pairs_above_0.91": 0
+}

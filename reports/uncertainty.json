@@ -1,0 +1,94 @@
+{
+  "method": "group_percentile",
+  "split": "test.clean",
+  "seed": 42,
+  "replicates": 2000,
+  "n_images": 96,
+  "n_groups": 22,
+  "positive_groups": {
+    "corrosion": 15,
+    "surface_damage": 6,
+    "foreign_object": 3
+  },
+  "missing_class_replicates": {
+    "corrosion": 0,
+    "surface_damage": 5,
+    "foreign_object": 76
+  },
+  "metrics": {
+    "map50": {
+      "point": 0.6175232727717167,
+      "ci95": [
+        0.3703266523534649,
+        0.778872657931808
+      ],
+      "valid_replicates": 1919
+    },
+    "map50_95": {
+      "point": 0.19608863357650638,
+      "ci95": [
+        0.129051252457159,
+        0.31857190503266697
+      ],
+      "valid_replicates": 1919
+    },
+    "macro_f1_detection": {
+      "point": 0.5818809005083515,
+      "ci95": [
+        0.3171997390326132,
+        0.6956132632640976
+      ],
+      "valid_replicates": 1919
+    },
+    "mean_iou_tp": {
+      "point": 0.6803157329559326,
+      "ci95": [
+        0.6353193059216732,
+        0.7453668514309484
+      ],
+      "valid_replicates": 2000
+    },
+    "micro_precision": {
+      "point": 0.5789473684210527,
+      "ci95": [
+        0.48570735090152567,
+        0.6710731907894736
+      ],
+      "valid_replicates": 2000
+    },
+    "micro_recall": {
+      "point": 0.5978260869565217,
+      "ci95": [
+        0.474570838765754,
+        0.7582512315270935
+      ],
+      "valid_replicates": 2000
+    }
+  },
+  "macro_all_replicates": {
+    "map50": {
+      "point": 0.6175232727717167,
+      "ci95": [
+        0.3499880429990659,
+        0.7781457136576154
+      ],
+      "valid_replicates": 2000
+    },
+    "map50_95": {
+      "point": 0.19608863357650638,
+      "ci95": [
+        0.12630142028205563,
+        0.31672652529723483
+      ],
+      "valid_replicates": 2000
+    },
+    "macro_f1_detection": {
+      "point": 0.5818809005083515,
+      "ci95": [
+        0.3017170353353172,
+        0.6938310664225996
+      ],
+      "valid_replicates": 2000
+    }
+  }
+}

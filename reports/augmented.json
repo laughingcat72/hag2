@@ -1,0 +1,10 @@
+{
+  "originals": 334,
+  "extra_crops": 75,
+  "total": 409,
+  "labels": {
+    "corrosion": 203,
+    "foreign_object": 92,
+    "surface_damage": 68
+  }
+}

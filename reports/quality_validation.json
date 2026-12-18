@@ -1,0 +1,70 @@
+{
+  "split": "val",
+  "images_per_condition": 80,
+  "note": "Пороги выбраны с учётом val. Показаны числа предупреждений на тех же снимках при разных преобразованиях. Нет экспертных меток качества. Это проверка реакции эвристик, а не оценка точности или mAP.",
+  "counts": {
+    "original": {
+      "any": 0,
+      "too_dark": 0,
+      "too_bright": 0,
+      "blur": 0,
+      "low_resolution": 0
+    },
+    "brightness_0.25": {
+      "any": 80,
+      "too_dark": 80,
+      "too_bright": 0,
+      "blur": 0,
+      "low_resolution": 0
+    },
+    "brightness_0.60": {
+      "any": 1,
+      "too_dark": 1,
+      "too_bright": 0,
+      "blur": 0,
+      "low_resolution": 0
+    },
+    "brightness_1.35": {
+      "any": 40,
+      "too_dark": 0,
+      "too_bright": 40,
+      "blur": 0,
+      "low_resolution": 0
+    },
+    "brightness_1.80": {
+      "any": 68,
+      "too_dark": 0,
+      "too_bright": 68,
+      "blur": 0,
+      "low_resolution": 0
+    },
+    "gaussian_1": {
+      "any": 2,
+      "too_dark": 0,
+      "too_bright": 0,
+      "blur": 2,
+      "low_resolution": 0
+    },
+    "gaussian_3": {
+      "any": 80,
+      "too_dark": 0,
+      "too_bright": 0,
+      "blur": 80,
+      "low_resolution": 0
+    },
+    "gaussian_3_jpeg_75": {
+      "any": 80,
+      "too_dark": 0,
+      "too_bright": 0,
+      "blur": 80,
+      "low_resolution": 0
+    },
+    "resize_96": {
+      "any": 80,
+      "too_dark": 0,
+      "too_bright": 0,
+      "blur": 0,
+      "low_resolution": 80
+    }
+  }
+}

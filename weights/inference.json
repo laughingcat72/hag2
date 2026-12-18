@@ -1,0 +1,99 @@
+{
+  "candidate": "best.onnx",
+  "image_size": 608,
+  "sha256": "4a27b8fd0e10406db3688284a74de281eeea422f5fed1305ac4b9c2d7038cc60",
+  "flip": true,
+  "fusion": true,
+  "thresholds": {
+    "corrosion": 0.21,
+    "surface_damage": 0.17,
+    "foreign_object": 0.51
+  },
+  "recall_thresholds": {
+    "corrosion": 0.03,
+    "surface_damage": 0.17,
+    "foreign_object": 0.41
+  },
+  "secondary": {
+    "candidate": "secondary.onnx",
+    "image_size": 448,
+    "sha256": "b9f9e6d91b8c3c97aee871291850ac70cfaf5c937f3eab703e34c3d40d1db29b",
+    "flip": true,
+    "fusion": true,
+    "method": "multiview",
+    "routes": {
+      "corrosion": {
+        "models": [
+          "base",
+          "fine"
+        ],
+        "views": [
+          "direct",
+          "mirror"
+        ],
+        "method": "soft",
+        "iou": 0.45
+      },
+      "surface_damage": {
+        "models": [
+          "base",
+          "fine",
+          "dense",
+          "nano"
+        ],
+        "views": [
+          "direct",
+          "mirror"
+        ],
+        "method": "vote",
+        "iou": 0.45
+      },
+      "foreign_object": {
+        "models": [
+          "fine"
+        ],
+        "views": [
+          "direct",
+          "mirror",
+          "dim",
+          "dim_flip"
+        ],
+        "method": "peak",
+        "iou": 0.45
+      }
+    },
+    "adjustments": {
+      "corrosion": {
+        "scale": 1.0
+      },
+      "surface_damage": {
+        "scale": 1.05
+      },
+      "foreign_object": {
+        "scale": 1.05
+      }
+    },
+    "dense": {
+      "candidate": "dense_640.onnx",
+      "image_size": 640,
+      "sha256": "9af9e439fb6c0d2fb82473cc4820489f2f4fbb9d3853b8a8407c9a9c254600c6",
+      "flip": true,
+      "fusion": true
+    },
+    "nano": {
+      "candidate": "nano_640.onnx",
+      "image_size": 640,
+      "sha256": "f0ff10fc9e1d26b92b35a176b48b8e24fa0427d1b08de20e2416a721326d0453",
+      "flip": true,
+      "fusion": true
+    }
+  },
+  "val_macro_f1": 0.6884004884004883,
+  "val_map50": 0.6777263949974287,
+  "val_map50_95": 0.257777113723034,
+  "precision_thresholds": {
+    "corrosion": 0.57,
+    "surface_damage": 0.17,
+    "foreign_object": 0.59
+  }
+}
