@@ -1,5 +1,7 @@
 # TeleInspect v4
 
+**[Видеовыступление](https://drive.google.com/file/d/1dsuyFJ4T_jcMGsberlf8V_0DW0iaBc4d/view?usp=sharing)** · **[Скачать презентацию PowerPoint](assets/TeleInspect-v4.pptx?raw=true)**
+
 TeleInspect находит коррозию, повреждения поверхности и посторонние предметы на фото опор связи. Демо работает локально на CPU. В комплекте четыре модели YOLO11 и шесть тестовых снимков.
 
 ![Демо TeleInspect v4. Очаг коррозии на перекладине, уверенность 79,8%, высокая критичность](assets/demo.png)
