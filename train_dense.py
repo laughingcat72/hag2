@@ -102,82 +102,39 @@ def main():
     else:
         yaml = dense_dataset(args.data, runs / "dense_train")
     model = training_model(init, args.device)
-    if args.nano:
-        model.train(
-            data=str(yaml),
-            project=str(runs),
-            name="nano",
-            device=args.device,
-            epochs=args.epochs or 44,
-            imgsz=640,
-            batch=args.batch or 12,
-            workers=args.workers,
-            cache=False,
-            seed=613,
-            deterministic=True,
-            amp=args.device != "cpu",
-            freeze=3,
-            optimizer="AdamW",
-            lr0=0.001,
-            lrf=0.055,
-            cos_lr=True,
-            weight_decay=0.0005,
-            warmup_epochs=2,
-            warmup_bias_lr=0.001,
-            nbs=24,
-            patience=14,
-            mosaic=0.38,
-            close_mosaic=8,
-            degrees=12,
-            scale=0.3,
-            translate=0.08,
-            fliplr=0.5,
-            flipud=0.14,
-            hsv_h=0.008,
-            hsv_s=0.32,
-            hsv_v=0.4,
-            plots=False,
-            verbose=False,
-        )
-        print("Контрольная точка", model.trainer.best)
-        return
-    model.train(
+    options = dict(
         data=str(yaml),
         project=str(runs),
-        name="dense",
         device=args.device,
-        epochs=args.epochs or 24,
         imgsz=640,
-        batch=args.batch or 8,
         workers=args.workers,
         cache=False,
-        seed=349,
         deterministic=True,
         amp=args.device != "cpu",
-        freeze=9,
-        optimizer="SGD",
-        lr0=0.0022,
-        lrf=0.08,
         cos_lr=True,
-        momentum=0.91,
         weight_decay=0.0005,
-        warmup_epochs=1,
-        warmup_bias_lr=0.0022,
-        nbs=16,
-        patience=12,
-        mosaic=0.16,
-        close_mosaic=6,
-        degrees=16,
-        scale=0.23,
-        translate=0.07,
         fliplr=0.5,
-        flipud=0.22,
-        hsv_h=0.007,
         hsv_s=0.32,
-        hsv_v=0.42,
         plots=False,
         verbose=False,
     )
+    if args.nano:
+        options.update(
+            name="nano", epochs=args.epochs or 44, batch=args.batch or 12,
+            seed=613, freeze=3, optimizer="AdamW", lr0=0.001, lrf=0.055,
+            warmup_epochs=2, warmup_bias_lr=0.001, nbs=24, patience=14,
+            mosaic=0.38, close_mosaic=8, degrees=12, scale=0.3,
+            translate=0.08, flipud=0.14, hsv_h=0.008, hsv_v=0.4,
+        )
+    else:
+        options.update(
+            name="dense", epochs=args.epochs or 24, batch=args.batch or 8,
+            seed=349, freeze=9, optimizer="SGD", lr0=0.0022, lrf=0.08,
+            momentum=0.91, warmup_epochs=1, warmup_bias_lr=0.0022, nbs=16,
+            patience=12, mosaic=0.16, close_mosaic=6, degrees=16, scale=0.23,
+            translate=0.07, flipud=0.22, hsv_h=0.007, hsv_v=0.42,
+        )
+    model.train(**options)
     print("Контрольная точка", model.trainer.best)
 
 

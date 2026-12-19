@@ -1,5 +1,3 @@
-"""python -m unittest -v test_project"""
-
 import hashlib
 import json
 import random

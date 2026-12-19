@@ -65,6 +65,7 @@ article.review { padding: 18px; border-color: #e6c799 }
   border-top-color: white; border-radius: 50%; animation: spin .8s linear infinite }
 @keyframes spin { to { transform: rotate(1turn) } }
 #status { font-size: 16px; color: var(--muted); line-height: 1.5 }
+#status:not(:empty) + #results:not(:empty) { margin-top: 10px }
 #status.error { color: #a71a32 }
 aside { min-width: 0; display: flex; flex-direction: column; gap: 16px }
 h1 { font-size: 25px; line-height: 34px; letter-spacing: -.65px; font-weight: 650 }
@@ -83,6 +84,8 @@ dd.level { color: var(--accent) }
 #results:has(article + article) dl { border: 0; margin: 7px 0 0 36px; padding: 0;
   grid-template-columns: 1fr 1fr; gap: 8px; font-size: 14px }
 #results:has(article + article) dl div { display: block }
+#results:has(article + article) article.review dl { grid-template-columns: 1fr; gap: 3px }
+#results:has(article + article) article.review dl div { display: flex }
 .samples { margin-top: 12px }
 #examples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 3px }
 #examples button { border-radius: 9px }
@@ -160,7 +163,7 @@ dd.level { color: var(--accent) }
     <h3><span></span><bdi></bdi></h3>
     <p hidden>Требует проверки</p>
     <dl>
-      <div hidden><dt>Уверенность на снимке</dt><dd class="original"></dd></div>
+      <div hidden><dt class="firstLabel">Уверенность на снимке</dt><dd class="original"></dd></div>
       <div><dt class="scoreLabel">Уверенность</dt><dd class="score"></dd></div>
       <div><dt>Критичность</dt><dd class="level"></dd></div>
     </dl>
@@ -176,17 +179,20 @@ const percent = new Intl.NumberFormat("ru-RU", {minimumFractionDigits: 1, maximu
 let loading = false;
 let photoUrl;
 
-function showDetections({width, height, detections, review}) {
-  const items = review ? [review] : detections;
+function showDetections({width, height, detections, review, tile_reviews = []}) {
+  const items = detections.concat(review ? [review] : [], tile_reviews);
+  const multiple = items.length > 1;
   byId("dims").textContent = width + " × " + height;
   statusText.textContent = items.length ? "" : "Модель не нашла дефектов выше порога уверенности.";
+  if (multiple && !detections.length) statusText.textContent = "Пунктирные рамки требуют проверки.";
   toggle.disabled = items.length === 0;
   toggle.checked = !toggle.disabled;
   boxes.hidden = !toggle.checked;
   items.forEach((item, index) => {
     const [x, y, right, bottom] = item.bbox_xyxy;
     const mark = document.createElement("div");
-    const style = review ? "review" : item.severity;
+    const suggested = index >= detections.length;
+    const style = suggested ? "review" : item.severity;
     mark.className = "mark " + style;
     mark.style.left = (100 * x / width) + "%";
     mark.style.top = (100 * y / height) + "%";
@@ -201,15 +207,17 @@ function showDetections({width, height, detections, review}) {
     const row = byId("result").content.firstElementChild.cloneNode(true);
     row.className = style;
     row.querySelector("span").textContent = index + 1;
-    row.querySelector("bdi").textContent = review ? "Возможная коррозия" : item.label;
-    if (review) {
-      row.querySelector("p").hidden = false;
+    row.querySelector("bdi").textContent = suggested ? "Возможная коррозия" : item.label;
+    if (suggested) {
+      row.querySelector("p").hidden = multiple;
       const original = row.querySelector(".original");
       original.parentElement.hidden = false;
-      original.textContent = percent.format(100 * review.full_confidence) + "%";
-      row.querySelector(".scoreLabel").textContent = "Уверенность на фрагменте";
+      const tiled = item.second_confidence != null;
+      if (tiled) row.querySelector(".firstLabel").textContent = "Уверенность на фрагменте 1";
+      original.textContent = percent.format(100 * (tiled ? item.confidence : item.full_confidence)) + "%";
+      row.querySelector(".scoreLabel").textContent = tiled ? "Уверенность на фрагменте 2" : "Уверенность на фрагменте";
     }
-    row.querySelector(".score").textContent = percent.format(100 * item.confidence) + "%";
+    row.querySelector(".score").textContent = percent.format(100 * (item.second_confidence ?? item.confidence)) + "%";
     const level = item.severity_ru;
     row.querySelector(".level").textContent = level[0].toUpperCase() + level.slice(1);
     results.append(row);

@@ -1,18 +1,16 @@
-"""python quality_benchmark.py после подготовки data через dataset.py."""
+"""Проверка предупреждений о качестве фото на валидационной выборке."""
 
 import argparse
-import csv
-import hashlib
-import json
 from collections import Counter
 from io import BytesIO
 from pathlib import Path
 
 from PIL import Image, ImageEnhance, ImageFilter
 
+from dataset import ROOT
+from detector import read_image
+from evaluate import samples, save
 from quality import WARNINGS, assess_quality
-
-ROOT = Path(__file__).resolve().parent
 
 
 def variants(image):
@@ -29,23 +27,17 @@ def variants(image):
     yield "resize_96", image.resize((96, 96), Image.Resampling.BILINEAR)
 
 
-def benchmark():
-    with (ROOT / "annotations/manifest.csv").open(encoding="utf-8", newline="") as src:
-        rows = [r for r in csv.DictReader(src) if r["split"] == "val"]
+def benchmark(data=ROOT / "data"):
+    rows = samples(data, "val")
     if not rows:
         raise ValueError("Нет изображений val в манифесте")
     counts = {}
-    for row in rows:
-        path = ROOT / "data/images/val" / (row["id"] + ".jpg")
-        raw = path.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != row["sha256"]:
-            raise ValueError(f"Контрольная сумма не совпала для {path}")
-        with Image.open(BytesIO(raw)) as src:
-            for name, image in variants(src.convert("RGB")):
-                stats = counts.setdefault(name, Counter())
-                flags = assess_quality(image)["flags"]
-                stats.update(flags)
-                stats["any"] += bool(flags)
+    for _, path, _ in rows:
+        for name, image in variants(read_image(path)):
+            stats = counts.setdefault(name, Counter())
+            flags = assess_quality(image)["flags"]
+            stats.update(flags)
+            stats["any"] += bool(flags)
     return {
         "split": "val",
         "images_per_condition": len(rows),
@@ -63,12 +55,10 @@ def benchmark():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--data", type=Path, default=ROOT / "data")
     parser.add_argument(
         "--out", type=Path, default=ROOT / "reports/quality_validation.json"
     )
-    report = parser.parse_args().out
-    report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_text(
-        json.dumps(benchmark(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
-    print(report)
+    args = parser.parse_args()
+    save(args.out, benchmark(args.data))
+    print(args.out)

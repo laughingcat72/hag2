@@ -6,7 +6,10 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
+from itertools import combinations
+from math import ceil
 
+import numpy as np
 from PIL import Image
 
 from detector import MODEL, ROOT, Detector, describe, iou, load_config, read_image, select
@@ -16,46 +19,115 @@ MAX_BYTES = 20 * 1024 * 1024
 EXAMPLES = {"cv0350.jpg", "cv0540.jpg", "cv0235.jpg"}
 
 
-def predict_corrosion(model, crop):
+def predict_corrosion(model, crop, fine_direct=None):
     """На фрагменте нужны только проходы для коррозии."""
     route = model.config["routes"]["corrosion"]
-    views = {
-        (name, view): detect_view(model.models[name], crop, view)
-        for name, view in sources(route)
-    }
+    views = {} if fine_direct is None else {("fine", "direct"): fine_direct}
+    for name, view in sources(route):
+        if (name, view) not in views:
+            views[name, view] = detect_view(model.models[name], crop, view)
     boxes = combine_views(views, route)
     return adjust(boxes[boxes[:, 5] == 0], crop.size, model.config["adjustments"])
 
 
-def inspect_boxes(model, image, raw, profiles):
-    """Основные рамки и максимум одна отдельная подсказка для ручной проверки."""
-    accepted = select(raw, profiles["thresholds"])
-    if len(accepted):
-        return accepted, None
-    weak = select(raw, profiles["recall_thresholds"])
-    candidates = weak[weak[:, 5] == 0]
-    if not len(candidates):
-        return accepted, None
-
-    seed = candidates[candidates[:, 4].argmax()]
+def review_seed(model, image, seed, thresholds):
     x1, y1, x2, y2 = map(float, seed[:4])
     side = round(1.25 * max(x2 - x1, y2 - y1))
     w, h = min(image.width, side), min(image.height, side)
     if (w, h) == image.size:
-        return accepted, None
+        return None
     x = max(0, min(image.width - w, round((x1 + x2 - w) / 2)))
     y = max(0, min(image.height - h, round((y1 + y2 - h) / 2)))
 
     local = predict_corrosion(model, image.crop((x, y, x + w, y + h)))
     local[:, :4] += (x, y, x, y)
-    strong = select(local, profiles["thresholds"])
+    strong = select(local, thresholds)
     # При увеличении рамка может сузиться до кромки металла.
     same = strong[iou(seed, strong) >= 0.30]
     if not len(same):
-        return accepted, None
-    hint = describe(same[same[:, 4].argmax()], image.size)
-    hint["full_confidence"] = round(float(seed[4]), 6)
-    return accepted, hint
+        return None
+    return same[same[:, 4].argmax()]
+
+
+def tile_rects(size):
+    """Перекрытие от 25%. На панорамах ограничиваем число проходов."""
+    side = max(round(min(size) / 3), ceil(max(size) / 5))
+
+    def starts(length):
+        distance = max(0, length - side)
+        steps = min(distance, ceil(distance / (0.75 * side)))
+        return np.linspace(0, distance, steps + 1).round().astype(int).tolist()
+
+    width, height = size
+    for y in starts(height):
+        for x in starts(width):
+            yield x, y, min(width, x + side), min(height, y + side)
+
+
+def tile_predictions(model, image, thresholds):
+    """Быстрый проход одной сети по всей сетке. Ансамбль проверяет до 4 фрагментов."""
+    ranked = []
+    for rect in tile_rects(image.size):
+        direct = detect_view(model.models["fine"], image.crop(rect), "direct")
+        rust = direct[direct[:, 5] == 0]
+        if len(rust) and rust[0, 4] >= thresholds[0]:
+            ranked.append((rust[0, 4], rect, direct))
+
+    if len(ranked) < 2:
+        return
+    for _, rect, direct in sorted(ranked, key=lambda row: -row[0])[:4]:
+        boxes = predict_corrosion(model, image.crop(rect), direct)
+        strong = select(boxes, thresholds)
+        if len(strong):
+            x, y = rect[:2]
+            strong[:, :4] += (x, y, x, y)
+            yield strong
+
+
+def same_region(a, b):
+    """Убираем и вложенные дубли, когда край фрагмента обрезает рамку."""
+    overlap = np.minimum(a[2:4], b[2:4]) - np.maximum(a[:2], b[:2])
+    area = min(np.prod(a[2:4] - a[:2]), np.prod(b[2:4] - b[:2]))
+    return np.prod(overlap.clip(min=0)) >= 0.5 * area
+
+
+def tile_reviews(groups, size, primary):
+    """Совпадение должно быть на двух разных фрагментах."""
+    pairs = []
+    for group, other in combinations(groups, 2):
+        for box in group:
+            for match in other[iou(box, other) >= 0.50]:
+                pairs.append(sorted((box, match), key=lambda row: -row[4]))
+    kept = [] if primary is None else [primary]
+    hints = []
+    for best, second in sorted(pairs, key=lambda pair: (-pair[0][4], -pair[1][4])):
+        if any(same_region(best, prev) for prev in kept):
+            continue
+        kept.append(best)
+        hint = describe(best, size)
+        hint["second_confidence"] = round(float(second[4]), 6)
+        hints.append(hint)
+    return hints
+
+
+def inspect_boxes(model, image, raw, profiles):
+    thresholds = profiles["thresholds"]
+    accepted = select(raw, thresholds)
+    if len(accepted):
+        return accepted, None, []
+    weak = select(raw, profiles["recall_thresholds"])
+    candidates = weak[weak[:, 5] == 0]
+    if not len(candidates):
+        return accepted, None, []
+
+    seed = candidates[candidates[:, 4].argmax()]
+    primary = review_seed(model, image, seed, thresholds)
+    hint = None
+    if primary is not None:
+        hint = describe(primary, image.size)
+        hint["full_confidence"] = round(float(seed[4]), 6)
+    groups = tile_predictions(model, image, thresholds)
+    return accepted, hint, tile_reviews(groups, image.size, primary)
 
 
 class Demo(ThreadingHTTPServer):
@@ -73,7 +145,7 @@ class Demo(ThreadingHTTPServer):
             if getattr(src, "is_animated", False):
                 raise ValueError("Выберите неподвижное изображение.")
         image = read_image(BytesIO(data))
-        boxes, review = inspect_boxes(
+        boxes, review, extra = inspect_boxes(
             self.model, image, self.model.predict(image), self.profiles
         )
         return {
@@ -81,6 +153,7 @@ class Demo(ThreadingHTTPServer):
             "height": image.height,
             "detections": [describe(box, image.size) for box in boxes],
             "review": review,
+            "tile_reviews": extra,
         }
 
 

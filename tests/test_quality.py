@@ -1,5 +1,3 @@
-"""python -m unittest -v test_quality"""
-
 import json
 import unittest
 
