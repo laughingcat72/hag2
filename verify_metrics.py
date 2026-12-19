@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 import numpy as np
 from dataset import ROOT, NAMES, annotations
-from detector import select
-from evaluate import targets
+from detector import per_class, select, vote
+from evaluate import load_candidates, targets
 from metrics import evaluate, extra_review
 
 
@@ -23,22 +23,45 @@ def check(actual, expected, key="test"):
         raise ValueError(f"{key} — результаты различаются")
 
 
+def verify_large_models(folder, labels, baseline):
+    """Повторить сравнение с YOLO11m и YOLO11l при фиксированных порогах."""
+    report = json.loads((folder / "comparison.json").read_text(encoding="utf-8"))
+    runs = {"v4": baseline}
+    for name in ("yolo11m", "yolo11l", "yolo11m_448", "yolo11l_448"):
+        runs[name] = load_candidates(folder / f"{name}.npz", labels)
+
+    # Для каждого класса используем только сети, выбранные на валидации.
+    routes = report["validation"]["selection"]
+    combined = []
+    for i, (key, gt, _) in enumerate(baseline):
+        boxes = {}
+        for label in NAMES:
+            views = [runs[n][i][2] for n in routes[label].split("+")]
+            boxes[label] = views[0] if len(views) == 1 else vote(views, soften=True)
+        combined.append((key, gt, per_class(boxes, NAMES)))
+    runs["mix"] = combined
+
+    for name, rows in runs.items():
+        expected = report["results"][name]
+        limits = [expected["thresholds"][c] for c in NAMES]
+        metrics = evaluate(rows, limits)
+        check(metrics, expected["metrics"], name)
+        print(
+            f"{name:12} mAP50 {metrics['map50']:.2%}  "
+            f"mAP50:95 {metrics['map50_95']:.2%}  "
+            f"F1 {metrics['macro_f1_detection']:.2%}  "
+            f"TP {metrics['micro']['tp']}  FP {metrics['micro']['fp']}"
+        )
+
+
 def verify(folder):
     expected = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))
-    labels = [
-        (r["id"], targets(b, (640, 640)))
+    labels = {
+        r["id"]: targets(b, (640, 640))
         for r, b in annotations()
         if r["split"] == "test"
-    ]
-    with np.load(folder / "candidates.npz", allow_pickle=False) as data:
-        if set(data.files) != {k for k, _ in labels}:
-            raise ValueError("ID не совпадают с тестовой выборкой")
-        records = [(key, gt, data[key]) for key, gt in labels]
-    for key, _, p in records:
-        if p.ndim != 2 or p.shape[1] != 6 or not np.isfinite(p).all():
-            raise ValueError(f"{key} — неверные координаты или размерность")
-        if not np.isin(p[:, 5], range(len(NAMES))).all():
-            raise ValueError(f"{key} — неизвестный класс")
+    }
+    records = load_candidates(folder / "candidates.npz", labels)
     for mode, cfg, file in (
         ("test", "thresholds", "test_predictions.json"),
         ("recall_test", "recall_thresholds", "recall_predictions.json"),
@@ -75,6 +98,8 @@ def verify(folder):
     strict = [expected["settings"]["precision_thresholds"][c] for c in NAMES]
     check(evaluate(records, strict), expected["precision_test"]["clean"], "precision")
     print("Строгий профиль проверен.")
+    if (folder / "large_models").is_dir():
+        verify_large_models(folder / "large_models", labels, records)
     return len(records)
 
 

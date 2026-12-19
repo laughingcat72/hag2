@@ -16,7 +16,7 @@ class ComparisonTests(unittest.TestCase):
             calibrate(None, [("test", None, [])], {"val": "group"})
 
     @patch("compare.read_image", return_value=Image.new("RGB", (100, 100)))
-    def test_ap_before_threshold_and_warmup_excluded(self, read_image):
+    def test_ap_before_threshold_and_warmup_excluded(self, _read_image):
         rows = [("frame", None, [(0, 0.5, 0.5, 0.2, 0.2)])]
         net = Mock()
         net.predict.return_value = np.array([[40, 40, 60, 60, 0.2, 0]], np.float32)

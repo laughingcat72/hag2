@@ -84,7 +84,7 @@ class UncertaintyTests(unittest.TestCase):
             for c in range(3)
         ]
 
-        def fake_scores(folder, annotations, weights):
+        def fake_scores(_folder, _labels, weights):
             scores = (weights > 0).mean(axis=1)
             return dict.fromkeys(("map50", "map50_95", "macro_f1_detection"), scores)
 

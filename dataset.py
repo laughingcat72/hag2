@@ -71,7 +71,7 @@ def build(source, dest):
         for split in SPLITS:
             for kind in ("labels", "images"):
                 (dest / kind / split).mkdir(parents=True, exist_ok=True)
-        for row, boxes in plan:
+        for row, _ in plan:
             obj = index[row["filename"]]
             if archive and archive.getinfo(obj).file_size > 50_000_000:
                 raise ValueError("Слишком большой файл в архиве")

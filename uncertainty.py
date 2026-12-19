@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from dataset import ROOT, NAMES, annotations
 from detector import select
-from evaluate import save, targets
+from evaluate import load_candidates, save, targets
 from metrics import IOU_GRID, ap101, match
 
 
@@ -80,20 +80,7 @@ def read_scores(folder, labels, weights):
     thresholds = np.array([report["settings"]["thresholds"][c] for c in NAMES])
     if not np.all((0 <= thresholds) & (thresholds <= 1)):
         raise ValueError(f"{folder} — неверные пороги")
-    records = []
-    with np.load(folder / "candidates.npz", allow_pickle=False) as data:
-        if sorted(data.files) != sorted(labels):
-            raise ValueError(f"{folder} — ID не совпадают с test")
-        for key, gt in labels.items():
-            p = data[key]
-            if (
-                p.ndim != 2
-                or p.shape[1] != 6
-                or not np.isfinite(p).all()
-                or not np.isin(p[:, 5], range(len(NAMES))).all()
-            ):
-                raise ValueError(f"{folder} — неверные кандидаты {key}")
-            records.append((key, gt, p))
+    records = load_candidates(folder / "candidates.npz", labels)
     scores = measure(records, thresholds, weights)
     expected = report["test"]["clean"]
     for key, values in scores.items():

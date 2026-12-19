@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
-from dataset import annotations
+from dataset import NAMES, annotations
 from detector import (
     ROOT,
     MODEL,
@@ -97,6 +97,23 @@ def infer(detector, rows, mode="clean"):
         image, gt = transform(mode, image, gt, i, backgrounds)
         result.append((key, gt, detector.predict(image)))
     return result
+
+
+def load_candidates(path, labels):
+    """Сохранённые рамки до применения порогов, в порядке манифеста."""
+    with np.load(path, allow_pickle=False) as data:
+        if sorted(data.files) != sorted(labels):
+            raise ValueError(f"{path}: ID кадров не совпадают с тестовой выборкой")
+        records = [(key, gt, data[key]) for key, gt in labels.items()]
+    for key, _, boxes in records:
+        if (
+            boxes.ndim != 2
+            or boxes.shape[1] != 6
+            or not np.isfinite(boxes).all()
+            or not np.isin(boxes[:, 5], range(len(NAMES))).all()
+        ):
+            raise ValueError(f"{path}: некорректные предсказания для {key}")
+    return records
 
 
 def save(path, data):
