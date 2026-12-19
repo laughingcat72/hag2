@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TeleInspect v4</title>
+<link rel="icon" href="data:,">
+<style>
+:root { font: 16px "Segoe UI", Arial, sans-serif; color: #142f35; background: #f6f8f8;
+  --teal: #006f62; --line: #dce4e4; --muted: #53686e; --size: clamp(440px, 72vh, 640px); }
+* { box-sizing: border-box }
+body,h1,h2,h3,p,dl,dd { margin: 0 }
+button,input { font: inherit }
+button { cursor: pointer; border: 0; background: none; padding: 0; color: inherit }
+button:disabled { cursor: wait }
+button:focus-visible, input:focus-visible { outline: 3px solid #289e91; outline-offset: 4px }
+[hidden] { display: none !important }
+.wrap { width: min(94%, calc(var(--size) + 444px)); margin: auto }
+header { background: white; border-bottom: 1px solid var(--line) }
+header .wrap, .brand, #upload, .line, .switch, h3, dl div, #name { display: flex; align-items: center }
+header .wrap, .line, dl div { justify-content: space-between }
+header .wrap { height: 82px }
+.brand { gap: 10px; font-size: 23px; font-weight: 650; letter-spacing: -.7px }
+.brand svg { color: var(--teal) }
+.brand small { color: var(--muted); font-size: 15px; letter-spacing: 0; font-weight: 500; margin: 3px 0 0 -3px }
+#upload { gap: 9px; color: white; background: var(--teal); padding: 12px 19px; border-radius: 9px;
+  font-size: 15px; font-weight: 600 }
+#upload:hover { background: #005b50 }
+#upload:disabled { opacity: .7 }
+main.wrap { display: grid; grid-template-columns: minmax(0, var(--size)) minmax(336px,1fr);
+  gap: clamp(25px,4vw,48px); padding: clamp(24px, 5vh, 52px) 0 32px }
+.line { min-height: 34px; margin-bottom: 16px; gap: 14px; font-size: 15px }
+#name { min-width: 0; gap: 12px }
+#fileName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600 }
+#dims { white-space: nowrap; color: var(--muted); font-size: 14px }
+.switch { gap: 9px; cursor: pointer; user-select: none }
+.switch input { appearance: none; margin: 0; width: 36px; border-radius: 12px; height: 21px;
+  padding: 3px; cursor: pointer; background: #a7b6ba }
+.switch input:checked { background: var(--teal) }
+.switch input:before { content: ""; display: block; width: 15px; height: 15px; background: white;
+  border-radius: 50%; transition: transform .12s }
+.switch input:checked:before { transform: translateX(15px) }
+#viewer { position: relative; display: grid; grid-template: minmax(0,1fr) / minmax(0,1fr);
+  place-items: center; aspect-ratio: 1; background: #e7ecec;
+  border-radius: 14px; overflow: hidden }
+#frame { position: relative; overflow: hidden; background: white }
+#photo { display: block; width: 100%; height: 100% }
+.high { --accent: #c1263d }
+.medium { --accent: #9b5505 }
+.low { --accent: #126558 }
+.mark { position: absolute; border: 2px solid var(--accent); box-shadow: 0 0 0 1px #fff6;
+  background: color-mix(in srgb, var(--accent) 4%, transparent) }
+.mark span,h3 span { background: var(--accent); color: white; display: grid; place-items: center;
+  font: 600 14px "Segoe UI",sans-serif; width: 25px; height: 25px; border-radius: 6px; flex-shrink: 0 }
+.mark span { position: absolute; left: -2px; top: -26px; border-radius: 5px 5px 0 0 }
+.mark.inside span { top: -2px; border-radius: 0 0 5px 0 }
+.review { --accent: #9a5000 }
+.mark.review { border-style: dashed; box-shadow: 0 0 0 1px #fffd, inset 0 0 0 1px #fff9 }
+article.review { padding: 18px; border-color: #e6c799 }
+.review p { color: var(--accent); margin: 6px 0 0 36px; font-size: 15px; font-weight: 600 }
+.review dl { margin-top: 14px; padding-top: 14px; gap: 12px; font-size: 15px }
+.review dl div { gap: 10px }
+#busy { position: absolute; inset: 0; background: #132d343b; color: white; display: grid; place-items: center }
+#busy:before { content: ""; width: 32px; height: 32px; border: 3px solid #ffffff70;
+  border-top-color: white; border-radius: 50%; animation: spin .8s linear infinite }
+@keyframes spin { to { transform: rotate(1turn) } }
+#status { font-size: 16px; color: var(--muted); line-height: 1.5 }
+#status.error { color: #a71a32 }
+aside { min-width: 0; display: flex; flex-direction: column; gap: 16px }
+h1 { font-size: 25px; line-height: 34px; letter-spacing: -.65px; font-weight: 650 }
+h2 { font-size: 18px; font-weight: 600; margin-bottom: 15px }
+h3 { font-size: 19px; line-height: 1.3; font-weight: 600; gap: 11px }
+#results { overflow: auto; max-height: calc(var(--size) - 208px); scrollbar-width: thin }
+article { background: white; border-radius: 13px; border: 1px solid var(--line); padding: 22px 23px }
+article + article { margin-top: 12px }
+dl { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 19px; display: grid; gap: 16px }
+dt { color: var(--muted) }
+dd { font-weight: 600; font-variant-numeric: tabular-nums }
+dd.level { color: var(--accent) }
+#results:has(article + article) article { padding: 11px 15px; margin-top: 0 }
+#results:has(article + article) article + article { margin-top: 8px }
+#results:has(article + article) h3 { font-size: 16px }
+#results:has(article + article) dl { border: 0; margin: 7px 0 0 36px; padding: 0;
+  grid-template-columns: 1fr 1fr; gap: 8px; font-size: 14px }
+#results:has(article + article) dl div { display: block }
+.samples { margin-top: 12px }
+#examples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 3px }
+#examples button { border-radius: 9px }
+#examples img { display: block; width: 100%; aspect-ratio: 1; border-radius: inherit }
+#examples button[aria-pressed=true] { outline: 2px solid var(--teal); outline-offset: 2px }
+#examples button:hover { filter: brightness(.94) }
+#drop { position: fixed; inset: 16px; background: #f6fafaf5; color: var(--teal);
+  border: 2px dashed var(--teal); display: grid; place-items: center; font-size: 22px; pointer-events: none; z-index: 3 }
+@media (max-width: 810px) {
+  .wrap { width: min(calc(100% - 32px),560px) }
+  header .wrap { height: 68px }
+  .brand { font-size: 19px; gap: 7px }
+  .brand svg { width: 23px }
+  .brand small { font-size: 13px }
+  #upload { font-size: 14px; padding: 10px 12px; gap: 6px }
+  main.wrap { grid-template-columns: minmax(0,1fr); padding-top: 16px; gap: 22px }
+  .line { margin-bottom: 10px; font-size: 14px }
+  #dims { font-size: 12px }
+  aside { gap: 10px }
+  h1 { font-size: 21px }
+  article { padding: 17px }
+  #results { max-height: 45vh }
+}
+@media (max-width: 380px) { #dims,.brand small,#upload svg { display: none } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <svg width="29" height="29" viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+        <path d="M3 9V5Q3 3 5 3H9 M19 3H23Q25 3 25 5V9 M25 19V23Q25 25 23 25H19 M9 25H5Q3 25 3 23V19"/>
+        <circle cx="14" cy="14" r="4.3" fill="currentColor" stroke="none"/>
+      </svg>
+      TeleInspect <small>v4</small>
+    </div>
+    <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+    <button id="upload">
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10 13V2M5 7l5-5 5 5M3 13v3q0 2 2 2h10q2 0 2-2v-3"/>
+      </svg>
+      Загрузить фото
+    </button>
+  </div>
+</header>
+<main class="wrap">
+  <section aria-label="Снимок">
+    <div class="line">
+      <div id="name"><span id="fileName"></span><span id="dims"></span></div>
+      <label class="switch">Рамки <input type="checkbox" id="toggle" role="switch" checked></label>
+    </div>
+    <div id="viewer">
+      <div id="frame" hidden>
+        <img id="photo" alt="Проверяемый снимок">
+        <div id="boxes" aria-hidden="true"></div>
+      </div>
+      <div id="busy" hidden></div>
+    </div>
+  </section>
+  <aside>
+    <h1>Результат проверки</h1>
+    <div aria-live="polite">
+      <p id="status"></p>
+      <div id="results"></div>
+    </div>
+    <section class="samples">
+      <h2>Примеры</h2>
+      <div id="examples"></div>
+    </section>
+  </aside>
+</main>
+<div id="drop" hidden>Отпустите фото для проверки</div>
+<template id="result">
+  <article>
+    <h3><span></span><bdi></bdi></h3>
+    <p hidden>Требует проверки</p>
+    <dl>
+      <div hidden><dt>Уверенность на снимке</dt><dd class="original"></dd></div>
+      <div><dt class="scoreLabel">Уверенность</dt><dd class="score"></dd></div>
+      <div><dt>Критичность</dt><dd class="level"></dd></div>
+    </dl>
+  </article>
+</template>
+<script>
+const byId = id => document.getElementById(id);
+const file = byId("file"), upload = byId("upload"), toggle = byId("toggle");
+const photo = byId("photo"), frame = byId("frame"), boxes = byId("boxes");
+const results = byId("results"), statusText = byId("status"), drop = byId("drop");
+const examples = byId("examples");
+const percent = new Intl.NumberFormat("ru-RU", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+let loading = false;
+let photoUrl;
+
+function showDetections({width, height, detections, review}) {
+  const items = review ? [review] : detections;
+  byId("dims").textContent = width + " × " + height;
+  statusText.textContent = items.length ? "" : "Модель не нашла дефектов выше порога уверенности.";
+  toggle.disabled = items.length === 0;
+  toggle.checked = !toggle.disabled;
+  boxes.hidden = !toggle.checked;
+  items.forEach((item, index) => {
+    const [x, y, right, bottom] = item.bbox_xyxy;
+    const mark = document.createElement("div");
+    const style = review ? "review" : item.severity;
+    mark.className = "mark " + style;
+    mark.style.left = (100 * x / width) + "%";
+    mark.style.top = (100 * y / height) + "%";
+    mark.style.width = (100 * (right - x) / width) + "%";
+    mark.style.height = (100 * (bottom - y) / height) + "%";
+    if (y / height * frame.clientHeight < 28) mark.classList.add("inside");
+    const number = document.createElement("span");
+    number.textContent = index + 1;
+    mark.append(number);
+    boxes.append(mark);
+
+    const row = byId("result").content.firstElementChild.cloneNode(true);
+    row.className = style;
+    row.querySelector("span").textContent = index + 1;
+    row.querySelector("bdi").textContent = review ? "Возможная коррозия" : item.label;
+    if (review) {
+      row.querySelector("p").hidden = false;
+      const original = row.querySelector(".original");
+      original.parentElement.hidden = false;
+      original.textContent = percent.format(100 * review.full_confidence) + "%";
+      row.querySelector(".scoreLabel").textContent = "Уверенность на фрагменте";
+    }
+    row.querySelector(".score").textContent = percent.format(100 * item.confidence) + "%";
+    const level = item.severity_ru;
+    row.querySelector(".level").textContent = level[0].toUpperCase() + level.slice(1);
+    results.append(row);
+  });
+  results.scrollTop = 0;
+}
+
+async function inspect(input) {
+  if (loading) return;
+  loading = upload.disabled = toggle.disabled = true;
+  const sample = typeof input === "string";
+  byId("fileName").textContent = sample ? input : input.name;
+  byId("dims").textContent = "";
+  byId("busy").hidden = false;
+  frame.hidden = true;
+  boxes.replaceChildren();
+  results.replaceChildren();
+  statusText.className = "";
+  statusText.textContent = "Проверяем снимок…";
+  for (const button of examples.children) {
+    button.disabled = true;
+    button.setAttribute("aria-pressed", String(button.dataset.file === input));
+  }
+  try {
+    let blob = input;
+    if (sample) {
+      const response = await fetch("/examples/" + input);
+      if (!response.ok) throw new Error("Пример недоступен.");
+      blob = await response.blob();
+    }
+    if (!blob.size || blob.size > 20 * 1024 * 1024) throw new Error("Выберите непустой файл до 20 МБ.");
+    if (!["image/jpeg","image/png","image/webp"].includes(blob.type)) throw new Error("Выберите JPG, PNG или WebP.");
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = URL.createObjectURL(blob);
+    photo.src = photoUrl;
+    try { await photo.decode(); }
+    catch { throw new Error("Не удалось прочитать фотографию."); }
+    const { naturalWidth: w, naturalHeight: h } = photo;
+    frame.style.width = 100 * w / Math.max(w, h) + "%";
+    frame.style.height = 100 * h / Math.max(w, h) + "%";
+    frame.hidden = false;
+    const response = await fetch("/inspect", {method:"POST", body:blob});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    showDetections(result);
+  } catch (error) {
+    toggle.checked = false;
+    statusText.className = "error";
+    statusText.textContent = error instanceof TypeError ? "Сервер недоступен. Запустите demo.cmd." : error.message;
+  } finally {
+    byId("busy").hidden = true;
+    loading = upload.disabled = false;
+    for (const button of examples.children) button.disabled = false;
+  }
+}
+
+for (const [name, alt] of [["cv0350.jpg","Перекладина"],["cv0540.jpg","Опора"],["cv0235.jpg","Вышка"]]) {
+  const button = document.createElement("button");
+  const thumb = new Image();
+  button.dataset.file = name;
+  button.title = name;
+  thumb.src = "/examples/" + name;
+  thumb.alt = alt;
+  button.append(thumb);
+  button.onclick = () => inspect(name);
+  examples.append(button);
+}
+toggle.onchange = () => { boxes.hidden = !toggle.checked; };
+upload.onclick = () => file.click();
+file.onchange = () => {
+  if (file.files.length) inspect(file.files[0]);
+  file.value = "";
+};
+window.ondragover = event => {
+  event.preventDefault();
+  drop.hidden = loading || !event.dataTransfer.types.includes("Files");
+};
+window.ondragleave = event => { if (!event.relatedTarget) drop.hidden = true; };
+window.ondrop = event => {
+  event.preventDefault();
+  drop.hidden = true;
+  if (event.dataTransfer.files.length) inspect(event.dataTransfer.files[0]);
+};
+inspect("cv0350.jpg");
+</script>
+</body>
+</html>
